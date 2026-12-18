@@ -84,25 +84,25 @@ class PiperTTSEngine(BaseTTS):
         if any(k in low for k in ("katja", "kerstin", "lucia", "female")):
             return self._voices.get("lucia", self._voices["jason"]), self.config.piper_speaker_id
 
-        # Additional female voices (22.05 kHz medium)
+        # Additional female voices (distinct 22.05 kHz medium speakers from mls)
         if "amala" in low and "mls" in self._voices:
-            return self._voices["mls"], 5
+            return self._voices["mls"], 5    # ~179 Hz female
         if "tanja" in low and "mls" in self._voices:
-            return self._voices["mls"], 2
+            return self._voices["mls"], 10   # ~232 Hz female
         if "ingrid" in low and "mls" in self._voices:
-            return self._voices["mls"], 3
+            return self._voices["mls"], 12   # ~216 Hz female
         if "leni" in low and "mls" in self._voices:
-            return self._voices["mls"], 4
+            return self._voices["mls"], 19   # ~200 Hz female
 
-        # Additional male voices (22.05 kHz medium)
-        if "killian" in low and "emotional" in self._voices:
-            return self._voices["emotional"], 4  # 'neutral' speaker in thorsten_emotional
+        # Additional male voices (distinct 22.05 kHz medium speakers from mls — NOT Thorsten!)
+        if "killian" in low and "mls" in self._voices:
+            return self._voices["mls"], 7    # ~87 Hz deep male (e.g. Dre'Quan)
         if "christoph" in low and "mls" in self._voices:
-            return self._voices["mls"], 6
+            return self._voices["mls"], 3    # ~129 Hz mid-high male
         if "jonas" in low and "mls" in self._voices:
-            return self._voices["mls"], 0
+            return self._voices["mls"], 1    # ~106 Hz mid male
         if "jan" in low and "mls" in self._voices:
-            return self._voices["mls"], 1
+            return self._voices["mls"], 6    # ~93 Hz deep male
 
         # Fixed Jason / male default -> thorsten-high
         return self._voices["jason"], self.config.piper_speaker_id
