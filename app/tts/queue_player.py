@@ -1,4 +1,4 @@
-"""Thread-safe TTS queue player with interrupt support and latency logging."""
+"""Thread-safe TTS queue player with parallel pre-synthesis and adaptive catch-up speed."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import logging
 import queue
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 
 from app.config import TTSConfig
 from app.extensions.hooks import NoOpHook, PipelineHook, SpeechMetadata
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class TTSQueuePlayer:
-    """Plays subtitle speech sequentially and can interrupt stale audio on new subtitles."""
+    """Pre-synthesizes upcoming subtitles in parallel so dialogues play back-to-back without gaps."""
 
     def __init__(
         self,
@@ -27,9 +28,10 @@ class TTSQueuePlayer:
         self._engine = engine
         self._config = config
         self._hooks: list[PipelineHook] = hooks if hooks is not None else [NoOpHook()]
-        self._queue: queue.Queue[SpeechMetadata | None] = queue.Queue(
-            maxsize=max(1, config.max_queue_size)
+        self._queue: queue.Queue[tuple[SpeechMetadata, Future[tuple[SynthesizedAudio, float]]] | None] = (
+            queue.Queue(maxsize=max(1, config.max_queue_size))
         )
+        self._synth_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="tts-presynth")
         self._stop_event = threading.Event()
         self._interrupt_event = threading.Event()
         self._worker: threading.Thread | None = None
@@ -60,10 +62,27 @@ class TTSQueuePlayer:
         if self._worker is not None:
             self._worker.join(timeout=timeout)
             self._worker = None
+        self._synth_pool.shutdown(wait=False, cancel_futures=True)
         self._shutdown_mixer()
 
+    def _synthesize_with_timing(
+        self,
+        meta: SpeechMetadata,
+        speed_boost: float,
+    ) -> tuple[SynthesizedAudio, float]:
+        t0 = time.perf_counter()
+        try:
+            audio = self._engine.synthesize(
+                meta.text,
+                voice_override=meta.voice_override,
+                speed_boost=speed_boost,
+            )
+        except TypeError:
+            audio = self._engine.synthesize(meta.text, voice_override=meta.voice_override)
+        return audio, (time.perf_counter() - t0) * 1000.0
+
     def enqueue(self, meta: SpeechMetadata, interrupt: bool = True) -> None:
-        """Queue a subtitle for speaking, optionally interrupting current playback."""
+        """Start synthesizing immediately in background and queue for gapless playback."""
         if self._stop_event.is_set():
             return
 
@@ -71,21 +90,29 @@ class TTSQueuePlayer:
             self._clear_queue()
             self._interrupt_event.set()
 
+        backlog = self._queue.qsize()
+        # Adaptive catch-up speed when multiple dialogue lines are queued
+        speed_boost = 1.0 + min(0.30, backlog * 0.10)
+
         if self._queue.full() and self._config.drop_oldest_on_full:
             try:
                 self._queue.get_nowait()
             except queue.Empty:
                 pass
 
+        future = self._synth_pool.submit(self._synthesize_with_timing, meta, speed_boost)
         try:
-            self._queue.put_nowait(meta)
+            self._queue.put_nowait((meta, future))
         except queue.Full:
+            future.cancel()
             logger.debug("TTS queue full; skipped subtitle: %s", meta.text)
 
     def _clear_queue(self) -> None:
         while not self._queue.empty():
             try:
-                self._queue.get_nowait()
+                item = self._queue.get_nowait()
+                if item is not None:
+                    item[1].cancel()
             except queue.Empty:
                 break
 
@@ -130,18 +157,17 @@ class TTSQueuePlayer:
     def _run(self) -> None:
         while not self._stop_event.is_set():
             try:
-                item = self._queue.get(timeout=0.1)
+                entry = self._queue.get(timeout=0.1)
             except queue.Empty:
                 continue
 
-            if item is None:
+            if entry is None:
                 break
 
+            item, future = entry
             self._interrupt_event.clear()
             try:
-                t_synth0 = time.perf_counter()
-                audio = self._engine.synthesize(item.text, voice_override=item.voice_override)
-                synth_ms = (time.perf_counter() - t_synth0) * 1000.0
+                audio, synth_ms = future.result()
 
                 if self._interrupt_event.is_set() or self._stop_event.is_set():
                     continue

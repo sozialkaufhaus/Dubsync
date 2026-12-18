@@ -79,8 +79,8 @@ class TTSConfig:
     piper_length_scale: float = 0.92  # Clear articulation while still brisk (< 1.0)
     edge_voice: str = "de-DE-ConradNeural"
     edge_rate: str = "+18%"
-    max_queue_size: int = 2
-    drop_oldest_on_full: bool = True
+    max_queue_size: int = 6
+    drop_oldest_on_full: bool = False
     interrupt_on_new: bool = False  # False prevents choppy mid-sentence cutoffs
 
 

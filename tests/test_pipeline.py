@@ -364,3 +364,38 @@ def test_hud_noise_partial_tail_and_eszett_fixes() -> None:
     # Dre'Ouan (OCR typo for Dre'Quan) should be pinned male
     detector = SpeakerDetectorHook(strip_prefix=True, registry_path=None)
     assert detector.on_text_detected("Dre'Ouan: Yo! Yo! Yo!").voice_override == "de-DE-KillianNeural"
+
+
+def test_tts_queue_presynthesizes_all_lines_with_adaptive_speed() -> None:
+    import time
+    from app.config import TTSConfig
+    from app.tts.queue_player import TTSQueuePlayer
+
+    calls: list[tuple[str, float]] = []
+
+    class RecordingTTS(BaseTTS):
+        def synthesize(
+            self,
+            text: str,
+            voice_override: str | None = None,
+            speed_boost: float = 1.0,
+        ) -> SynthesizedAudio:
+            calls.append((text, speed_boost))
+            return SynthesizedAudio(data=b"", audio_format="wav")
+
+    cfg = TTSConfig(max_queue_size=6, drop_oldest_on_full=False, interrupt_on_new=False)
+    player = TTSQueuePlayer(RecordingTTS(cfg), cfg)
+    player.start()
+    try:
+        player.enqueue(SpeechMetadata(text="Satz eins."))
+        player.enqueue(SpeechMetadata(text="Satz zwei."))
+        player.enqueue(SpeechMetadata(text="Satz drei."))
+        deadline = time.monotonic() + 2.0
+        while len(calls) < 3 and time.monotonic() < deadline:
+            time.sleep(0.02)
+    finally:
+        player.stop()
+
+    assert [t for t, _ in calls] == ["Satz eins.", "Satz zwei.", "Satz drei."]
+    assert calls[0][1] == 1.0
+    assert calls[-1][1] >= 1.1

@@ -27,7 +27,12 @@ class BaseTTS(ABC):
         self.config = config
 
     @abstractmethod
-    def synthesize(self, text: str, voice_override: str | None = None) -> SynthesizedAudio:
+    def synthesize(
+        self,
+        text: str,
+        voice_override: str | None = None,
+        speed_boost: float = 1.0,
+    ) -> SynthesizedAudio:
         """Convert German text into in-memory audio bytes."""
 
 
@@ -40,16 +45,21 @@ class HybridTTSEngine(BaseTTS):
         self._piper = piper
         self._edge = edge
 
-    def synthesize(self, text: str, voice_override: str | None = None) -> SynthesizedAudio:
+    def synthesize(
+        self,
+        text: str,
+        voice_override: str | None = None,
+        speed_boost: float = 1.0,
+    ) -> SynthesizedAudio:
         low = (voice_override or "").lower()
         # Use local high/medium Piper for Jason (Conrad / default) and Lucia (Katja)
         if not voice_override or "conrad" in low or "katja" in low or "jason" in low or "lucia" in low:
-            return self._piper.synthesize(text, voice_override=voice_override)
+            return self._piper.synthesize(text, voice_override=voice_override, speed_boost=speed_boost)
         try:
-            return self._edge.synthesize(text, voice_override=voice_override)
+            return self._edge.synthesize(text, voice_override=voice_override, speed_boost=speed_boost)
         except Exception as exc:
             logger.debug("Edge-TTS failed for %r (%s); falling back to local Piper.", voice_override, exc)
-            return self._piper.synthesize(text, voice_override=voice_override)
+            return self._piper.synthesize(text, voice_override=voice_override, speed_boost=speed_boost)
 
 
 def create_tts_engine(config: TTSConfig) -> BaseTTS:

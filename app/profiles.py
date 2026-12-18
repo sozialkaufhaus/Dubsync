@@ -106,7 +106,8 @@ def apply_profile(config: AppConfig, profile_key: str) -> DubsyncProfile:
     config.speaker_detection = profile.speaker_detection
     config.strip_speaker_name = profile.strip_speaker_name
     if profile.key == "gta-remote-play":
-        config.tts.max_queue_size = 1
+        config.tts.max_queue_size = 6
+        config.tts.drop_oldest_on_full = False
 
     if profile.relative_roi is not None:
         config.roi = profile.relative_roi.to_screen_roi(config.roi.monitor)

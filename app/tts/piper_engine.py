@@ -98,11 +98,17 @@ class PiperTTSEngine(BaseTTS):
         # Fixed Jason / male default -> thorsten-high
         return self._voices["jason"], self.config.piper_speaker_id
 
-    def synthesize(self, text: str, voice_override: str | None = None) -> SynthesizedAudio:
+    def synthesize(
+        self,
+        text: str,
+        voice_override: str | None = None,
+        speed_boost: float = 1.0,
+    ) -> SynthesizedAudio:
         spoken = _prepare_german_tts_text(text)
-        length_scale = self.config.piper_length_scale
+        length_scale = self.config.piper_length_scale / max(0.8, speed_boost)
         if len(spoken) > 75:
             length_scale = min(length_scale, 0.84)
+        length_scale = max(0.72, length_scale)
 
         voice, speaker_id = self._resolve_voice_and_speaker(voice_override)
         syn_cfg = self._SynthesisConfig(

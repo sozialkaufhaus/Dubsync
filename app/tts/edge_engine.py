@@ -23,10 +23,18 @@ class EdgeTTSEngine(BaseTTS):
         self._loop_lock = threading.Lock()
         logger.info("Initialized Edge TTS (voice=%s, rate=%s).", config.edge_voice, config.edge_rate)
 
-    def _effective_rate(self, text: str) -> str:
+    def _effective_rate(self, text: str, speed_boost: float = 1.0) -> str:
+        base = 18
+        if self.config.edge_rate.startswith("+") and self.config.edge_rate.endswith("%"):
+            try:
+                base = int(self.config.edge_rate[1:-1])
+            except ValueError:
+                pass
         if len(text) > 65:
-            return "+28%"
-        return self.config.edge_rate
+            base = max(base, 26)
+        if speed_boost > 1.05:
+            base = min(45, int(base + (speed_boost - 1.0) * 60))
+        return f"+{base}%"
 
     async def _synthesize_async(self, text: str, voice: str, rate: str) -> bytes:
         communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
@@ -36,9 +44,14 @@ class EdgeTTSEngine(BaseTTS):
                 chunks.append(chunk["data"])
         return b"".join(chunks)
 
-    def synthesize(self, text: str, voice_override: str | None = None) -> SynthesizedAudio:
+    def synthesize(
+        self,
+        text: str,
+        voice_override: str | None = None,
+        speed_boost: float = 1.0,
+    ) -> SynthesizedAudio:
         voice = voice_override or self.config.edge_voice
-        rate = self._effective_rate(text)
+        rate = self._effective_rate(text, speed_boost=speed_boost)
         with self._loop_lock:
             audio_bytes = self._loop.run_until_complete(self._synthesize_async(text, voice, rate))
         return SynthesizedAudio(data=audio_bytes, audio_format="mp3")
