@@ -1,0 +1,17 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local downloaded Piper voice models (large binary .onnx files)
+models/*.onnx
+models/*.onnx.json
+
+# Runtime user configs & local TLS certs
+roi_config.json
+speaker_voices.json
+certs/
+*.log

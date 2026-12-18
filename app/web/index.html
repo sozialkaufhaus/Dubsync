@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dubsync – Handy-Kamera Live-Dubbing</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --card: #181c24;
+      --accent: #00e676;
+      --danger: #ff5252;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 640px;
+      margin-inline: auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #262c38;
+      color: var(--muted);
+    }
+    .badge.ok { background: rgba(0, 230, 118, 0.18); color: var(--accent); }
+    .badge.err { background: rgba(255, 82, 82, 0.18); color: var(--danger); }
+
+    .viewer {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #cropBox {
+      position: absolute;
+      border: 2px solid var(--accent);
+      background: rgba(0, 230, 118, 0.12);
+      pointer-events: none;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    label { font-size: 0.85rem; color: var(--muted); }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #062814;
+      width: 100%;
+    }
+    button.stop { background: var(--danger); color: #fff; }
+    .subtitle-out {
+      min-height: 44px;
+      font-size: 0.95rem;
+      line-height: 1.35;
+      color: #e2e8f0;
+      word-break: break-word;
+    }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Dubsync Live-Dubbing</h1>
+    <span id="statusBadge" class="badge">Bereit</span>
+  </header>
+
+  <div class="viewer">
+    <video id="video" autoplay playsinline muted></video>
+    <div id="cropBox"></div>
+  </div>
+
+  <button id="toggleBtn">Kamera &amp; Dubbing starten</button>
+
+  <div class="card">
+    <div class="row">
+      <label for="zoneTop">Zone Y (%)</label>
+      <input id="zoneTop" type="range" min="40" max="90" value="72" />
+      <span id="zoneTopVal">72%</span>
+    </div>
+    <div class="row">
+      <label for="zoneHeight">Höhe (%)</label>
+      <input id="zoneHeight" type="range" min="8" max="40" value="22" />
+      <span id="zoneHeightVal">22%</span>
+    </div>
+    <div class="row">
+      <label for="fpsRange">FPS</label>
+      <input id="fpsRange" type="range" min="1" max="5" step="0.5" value="2.5" />
+      <span id="fpsVal">2.5</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Zuletzt erkannt / vorgelesen:</label>
+    <div id="subtitleOut" class="subtitle-out">Noch kein Untertitel erkannt…</div>
+  </div>
+
+  <div class="hint">
+    Hinweis: Falls dein Handy die Kamera blockiert, starte den Server mit <code>--ssl</code>
+    (HTTPS) und akzeptiere das lokale Zertifikat im Browser.
+  </div>
+
+  <canvas id="cropCanvas" style="display:none;"></canvas>
+
+  <script>
+    const video = document.getElementById("video");
+    const cropBox = document.getElementById("cropBox");
+    const canvas = document.getElementById("cropCanvas");
+    const ctx = canvas.getContext("2d");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const statusBadge = document.getElementById("statusBadge");
+    const subtitleOut = document.getElementById("subtitleOut");
+
+    const zoneTop = document.getElementById("zoneTop");
+    const zoneHeight = document.getElementById("zoneHeight");
+    const fpsRange = document.getElementById("fpsRange");
+    const zoneTopVal = document.getElementById("zoneTopVal");
+    const zoneHeightVal = document.getElementById("zoneHeightVal");
+    const fpsVal = document.getElementById("fpsVal");
+
+    let stream = null;
+    let ws = null;
+    let timer = null;
+    let running = false;
+    let busy = false;
+
+    function updateCropOverlay() {
+      const top = Number(zoneTop.value);
+      const height = Math.min(Number(zoneHeight.value), 100 - top);
+      zoneTopVal.textContent = top + "%";
+      zoneHeightVal.textContent = height + "%";
+      fpsVal.textContent = fpsRange.value;
+
+      cropBox.style.left = "5%";
+      cropBox.style.width = "90%";
+      cropBox.style.top = top + "%";
+      cropBox.style.height = height + "%";
+    }
+
+    zoneTop.addEventListener("input", updateCropOverlay);
+    zoneHeight.addEventListener("input", updateCropOverlay);
+    fpsRange.addEventListener("input", () => {
+      updateCropOverlay();
+      if (running) restartLoop();
+    });
+    updateCropOverlay();
+
+    function setStatus(text, kind = "") {
+      statusBadge.textContent = text;
+      statusBadge.className = "badge " + kind;
+    }
+
+    function connectWebSocket() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/frames`);
+      ws.onopen = () => setStatus("Verbunden (WS)", "ok");
+      ws.onerror = () => setStatus("WS-Fehler (POST Fallback)", "err");
+      ws.onclose = () => {
+        if (running) setStatus("Verbindung getrennt", "err");
+      };
+      ws.onmessage = (evt) => {
+        try {
+          const data = JSON.parse(evt.data);
+          if (data.spoken_text) {
+            subtitleOut.textContent = "🔊 " + data.spoken_text;
+          } else if (data.raw_text) {
+            subtitleOut.textContent = "👁️ " + data.raw_text;
+          }
+        } catch (_) {}
+      };
+    }
+
+    async function sendCroppedFrame() {
+      if (!running || busy || video.readyState < 2) return;
+      busy = true;
+      try {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (!vw || !vh) return;
+
+        const sx = Math.floor(vw * 0.05);
+        const sw = Math.floor(vw * 0.90);
+        const sy = Math.floor(vh * (Number(zoneTop.value) / 100));
+        const sh = Math.max(20, Math.floor(vh * (Number(zoneHeight.value) / 100)));
+
+        canvas.width = sw;
+        canvas.height = sh;
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+        if (!blob) return;
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(blob);
+        } else {
+          const form = new FormData();
+          form.append("file", blob, "frame.jpg");
+          const resp = await fetch("/api/frame", { method: "POST", body: form });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data.spoken_text) subtitleOut.textContent = "🔊 " + data.spoken_text;
+          }
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    function restartLoop() {
+      if (timer) clearInterval(timer);
+      const ms = Math.round(1000 / Number(fpsRange.value));
+      timer = setInterval(sendCroppedFrame, ms);
+    }
+
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        video.srcObject = stream;
+        connectWebSocket();
+        running = true;
+        toggleBtn.textContent = "Stoppen";
+        toggleBtn.classList.add("stop");
+        restartLoop();
+      } catch (err) {
+        setStatus("Kamera blockiert", "err");
+        subtitleOut.textContent = "Fehler beim Kamera-Zugriff: " + err.message;
+      }
+    }
+
+    function stop() {
+      running = false;
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (ws) ws.close();
+      ws = null;
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      toggleBtn.textContent = "Kamera & Dubbing starten";
+      toggleBtn.classList.remove("stop");
+      setStatus("Gestoppt");
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      if (running) stop();
+      else start();
+    });
+  </script>
+</body>
+</html>
