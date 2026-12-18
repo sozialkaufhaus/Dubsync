@@ -14,20 +14,42 @@ logger = logging.getLogger(__name__)
 
 SPEAKER_VOICES_PATH = BASE_DIR / "speaker_voices.json"
 
-# Fixed primary voices for GTA characters (mapped to local Piper models)
+# Fixed voices for GTA VI characters (gta.fandom.com/wiki/Characters_in_GTA_VI)
 PINNED_SPEAKER_VOICES: dict[str, str] = {
+    # Protagonists (local Piper high/medium in Hybrid mode)
     "jason": "de-DE-ConradNeural",
+    "jason duval": "de-DE-ConradNeural",
     "lucia": "de-DE-KatjaNeural",
+    "lucia caminos": "de-DE-KatjaNeural",
+    # Male supporting characters (distinct Edge-HD studio voices + clean local fallbacks)
     "dre'quan": "de-DE-KillianNeural",
+    "dre'quan priest": "de-DE-KillianNeural",
     "dre'ouan": "de-DE-KillianNeural",
+    "dre": "de-DE-KillianNeural",
+    "brian": "de-DE-ChristophNeural",
+    "brian heder": "de-DE-ChristophNeural",
+    "cal": "de-AT-JonasNeural",
+    "cal hampton": "de-AT-JonasNeural",
+    "boobie": "de-CH-JanNeural",
+    "boobie ike": "de-CH-JanNeural",
+    "mr. ike": "de-CH-JanNeural",
+    "raul": "de-DE-FlorianMultilingualNeural",
+    "raul bautista": "de-DE-FlorianMultilingualNeural",
+    # Female supporting characters (Real Dimez & others)
+    "bae-luxe": "de-DE-AmalaNeural",
+    "bae-lux": "de-DE-AmalaNeural",
+    "bae": "de-DE-AmalaNeural",
+    "roxy": "de-DE-TanjaNeural",
+    "cash city gana": "de-AT-IngridNeural",
 }
 
-# Verified voice slots (each maps to a distinct local Piper voice AND Edge neural voice)
+# Verified voice pools for dynamically encountered characters
 MALE_VOICES: list[str] = [
     "de-DE-KillianNeural",
     "de-DE-ChristophNeural",
     "de-AT-JonasNeural",
     "de-CH-JanNeural",
+    "de-DE-FlorianMultilingualNeural",
     "de-DE-ConradNeural",
 ]
 
@@ -36,6 +58,7 @@ FEMALE_VOICES: list[str] = [
     "de-DE-TanjaNeural",
     "de-AT-IngridNeural",
     "de-CH-LeniNeural",
+    "de-DE-SeraphinaMultilingualNeural",
     "de-DE-KatjaNeural",
 ]
 

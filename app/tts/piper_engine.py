@@ -49,14 +49,13 @@ class PiperTTSEngine(BaseTTS):
         if female_path.exists():
             self._voices["lucia"] = PiperVoice.load(str(female_path))
 
-        # Load additional 22.05 kHz medium German voices for mission characters (no low models)
-        extra_models = {
-            "emotional": MODELS_DIR / "de_DE-thorsten_emotional-medium.onnx",
-            "mls": MODELS_DIR / "de_DE-mls-medium.onnx",
-        }
-        for key, path in extra_models.items():
-            if path.exists():
-                self._voices[key] = PiperVoice.load(str(path))
+        # Auto-discover additional clean local .onnx models in models/ (excluding mumbled mls)
+        known_files = {male_path.resolve(), female_path.resolve()} if female_path.exists() else {male_path.resolve()}
+        if MODELS_DIR.exists():
+            for onnx_path in sorted(MODELS_DIR.glob("*.onnx")):
+                if onnx_path.resolve() in known_files or "mls" in onnx_path.stem.lower():
+                    continue
+                self._voices[onnx_path.stem] = PiperVoice.load(str(onnx_path))
 
         logger.info("Loaded %d local Piper voices in RAM: %s", len(self._voices), list(self._voices))
 
@@ -80,29 +79,21 @@ class PiperTTSEngine(BaseTTS):
     def _resolve_voice_and_speaker(self, voice_override: str | None) -> tuple[object, int | None]:
         low = (voice_override or "").lower()
 
-        # Fixed Lucia / female default -> kerstin-medium
-        if any(k in low for k in ("katja", "kerstin", "lucia", "female")):
+        # Fixed Lucia / female -> kerstin-medium (or any extra local female model if added)
+        if any(k in low for k in ("katja", "kerstin", "lucia", "amala", "tanja", "ingrid", "leni", "seraphina", "female")):
             return self._voices.get("lucia", self._voices["jason"]), self.config.piper_speaker_id
 
-        # Additional female voices (distinct 22.05 kHz medium speakers from mls)
-        if "amala" in low and "mls" in self._voices:
-            return self._voices["mls"], 5    # ~179 Hz female
-        if "tanja" in low and "mls" in self._voices:
-            return self._voices["mls"], 10   # ~232 Hz female
-        if "ingrid" in low and "mls" in self._voices:
-            return self._voices["mls"], 12   # ~216 Hz female
-        if "leni" in low and "mls" in self._voices:
-            return self._voices["mls"], 19   # ~200 Hz female
-
-        # Additional male voices (distinct 22.05 kHz medium speakers from mls — NOT Thorsten!)
-        if "killian" in low and "mls" in self._voices:
-            return self._voices["mls"], 7    # ~87 Hz deep male (e.g. Dre'Quan)
-        if "christoph" in low and "mls" in self._voices:
-            return self._voices["mls"], 3    # ~129 Hz mid-high male
-        if "jonas" in low and "mls" in self._voices:
-            return self._voices["mls"], 1    # ~106 Hz mid male
-        if "jan" in low and "mls" in self._voices:
-            return self._voices["mls"], 6    # ~93 Hz deep male
+        # Offline clean male fallbacks if extra models exist in models/
+        emotional = self._voices.get("de_DE-thorsten_emotional-medium")
+        thorsten_med = self._voices.get("de_DE-thorsten-medium")
+        if "killian" in low and emotional is not None:
+            return emotional, 4  # 'neutral' style
+        if "christoph" in low and thorsten_med is not None:
+            return thorsten_med, None
+        if "jonas" in low and emotional is not None:
+            return emotional, 0  # 'amused' style
+        if ("jan" in low or "florian" in low) and emotional is not None:
+            return emotional, 1  # 'angry' style
 
         # Fixed Jason / male default -> thorsten-high
         return self._voices["jason"], self.config.piper_speaker_id

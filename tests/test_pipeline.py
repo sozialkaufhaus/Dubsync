@@ -274,15 +274,22 @@ def test_audio_pitch_detection_and_hook_fallback() -> None:
     named_meta = hook.enrich_metadata(SpeechMetadata(text="Steig ein!", voice_override=DEFAULT_MALE_VOICE))
     assert named_meta.voice_override == DEFAULT_MALE_VOICE
 
-    # Unknown name 'Bae-Lux' with 210 Hz female game voice gets assigned & persisted a female voice
+    # Pinned GTA VI characters from gta.fandom.com/wiki/Characters_in_GTA_VI
     speaker_hook = SpeakerDetectorHook(strip_prefix=True, registry_path=None)
-    baelux_meta = speaker_hook.on_text_detected("Bae-Lux: Komm mit!")
-    assert baelux_meta.voice_override is None
-    enriched = hook.enrich_metadata(baelux_meta, speaker_hook=speaker_hook)
+    assert speaker_hook.on_text_detected("Bae-Luxe: Komm mit!").voice_override == "de-DE-AmalaNeural"
+    assert speaker_hook.on_text_detected("Roxy: Klar!").voice_override == "de-DE-TanjaNeural"
+    assert speaker_hook.on_text_detected("Cal Hampton: Alles ruhig.").voice_override == "de-AT-JonasNeural"
+    assert speaker_hook.on_text_detected("Brian Heder: Los!").voice_override == "de-DE-ChristophNeural"
+    assert speaker_hook.on_text_detected("Raul Bautista: Bereit.").voice_override == "de-DE-FlorianMultilingualNeural"
+
+    # Unknown name 'Wachmann' with 210 Hz female game voice gets assigned & persisted a female voice
+    guard_meta = speaker_hook.on_text_detected("Wachmann: Komm mit!")
+    assert guard_meta.voice_override is None
+    enriched = hook.enrich_metadata(guard_meta, speaker_hook=speaker_hook)
     assert enriched.voice_override in FEMALE_VOICES
-    # Next time Bae-Lux speaks, she keeps the exact same female voice without needing pitch
-    baelux_again = speaker_hook.on_text_detected("Bae-Lux: Beeil dich!")
-    assert baelux_again.voice_override == enriched.voice_override
+    # Next time Wachmann speaks, the same female voice is reused without needing pitch
+    guard_again = speaker_hook.on_text_detected("Wachmann: Beeil dich!")
+    assert guard_again.voice_override == enriched.voice_override
 
 
 def test_audio_ducker_hook_ducks_and_restores_other_sessions(monkeypatch) -> None:
