@@ -15,6 +15,12 @@ logger = logging.getLogger(__name__)
 _WHITESPACE_RE = re.compile(r"\s+")
 _LATIN_LETTER_RE = re.compile(r"[A-Za-zÄÖÜäöüß]")
 _NON_LATIN_SCRIPT_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]")
+# Fix RapidOCR reading German 'ß' as capital 'B' inside/at end of lowercase words (e.g. ScheiB -> Scheiß)
+_ESZETT_FIX_RE = re.compile(r"(?<=[a-zäöü])B(?=[a-zäöü\s.,!?']|$)")
+
+
+def _fix_german_ocr_artifacts(text: str) -> str:
+    return _ESZETT_FIX_RE.sub("ß", text)
 
 
 def _is_plausible_german_text(text: str) -> bool:
@@ -27,7 +33,7 @@ def _is_plausible_german_text(text: str) -> bool:
 
 def _clean_ocr_text(lines: list[str]) -> str:
     joined = " ".join(part.strip() for part in lines if part and part.strip())
-    return _WHITESPACE_RE.sub(" ", joined).strip()
+    return _fix_german_ocr_artifacts(_WHITESPACE_RE.sub(" ", joined).strip())
 
 
 def _group_boxes_into_lines(items: list[tuple[Any, str, float]]) -> list[str]:
@@ -63,10 +69,43 @@ def _group_boxes_into_lines(items: list[tuple[Any, str, float]]) -> list[str]:
     grouped_lines: list[str] = []
     for row in rows:
         row.sort(key=lambda t: t[1])
-        line_text = _WHITESPACE_RE.sub(" ", " ".join(t[3] for t in row)).strip()
+        line_text = _fix_german_ocr_artifacts(_WHITESPACE_RE.sub(" ", " ".join(t[3] for t in row)).strip())
         if line_text:
             grouped_lines.append(line_text)
     return grouped_lines
+
+
+class WindowsOCREngine(BaseOCR):
+    """Ultra-fast (~15-30 ms) native Windows 10/11 German (de-DE) OCR via winocr."""
+
+    def __init__(self, config: OCRConfig) -> None:
+        super().__init__(config)
+        import winocr
+        from winrt.windows.media.ocr import OcrEngine
+
+        self._winocr = winocr
+        langs = [l.language_tag for l in OcrEngine.available_recognizer_languages]
+        self._lang = next((l for l in langs if l.startswith("de")), langs[0] if langs else "en-US")
+        logger.info("Initialized Windows native OCR engine (lang=%s).", self._lang)
+
+    def extract_text(self, image: np.ndarray) -> OCRResult:
+        import cv2
+        from PIL import Image
+
+        # Invert bright text onto white background; Windows OCR excels at black-on-white
+        if len(image.shape) == 3 and image.shape[2] >= 3:
+            bright = np.max(image[:, :, :3], axis=2)
+        else:
+            bright = image
+        inv = 255 - bright
+        pil_img = Image.fromarray(inv)
+
+        res = self._winocr.recognize_pil_sync(pil_img, self._lang)
+        raw_lines = [line.get("text", "").strip() for line in res.get("lines", []) if line.get("text", "").strip()]
+        valid_lines = [ln for ln in raw_lines if _is_plausible_german_text(ln)]
+        if not valid_lines:
+            return OCRResult(text="", confidence=0.0, lines=[])
+        return OCRResult(text=_clean_ocr_text(valid_lines), confidence=0.95, lines=valid_lines)
 
 
 class RapidOCREngine(BaseOCR):

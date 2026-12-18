@@ -335,3 +335,25 @@ def test_audio_ducker_hook_ducks_and_restores_other_sessions(monkeypatch) -> Non
 
     ducker.on_speech_end(meta)
     assert game_vol.level == 0.8
+
+
+def test_hud_noise_partial_tail_and_eszett_fixes() -> None:
+    from app.ocr.rapidocr_engine import _fix_german_ocr_artifacts
+
+    assert _fix_german_ocr_artifacts("Mann, der ganze StraBenscheiB ist kindisch.") == (
+        "Mann, der ganze Straßenscheiß ist kindisch."
+    )
+
+    dedup = SubtitleDeduplicator(DedupConfig(similarity_threshold=76.0, cooldown_seconds=12.0))
+    # License plates and ALL-CAPS HUD labels should be ignored
+    assert dedup.should_speak("REICHWEITE", now=1.0) is None
+    assert dedup.should_speak("GL9520C", now=1.1) is None
+
+    # Full line spoken, then scrolled tail fragment should be skipped
+    full = "Die fangen doch den Scheiß an. Wenn die nix anfangen, dann war jetzt nix."
+    assert dedup.should_speak(full, now=2.0) == full
+    assert dedup.should_speak("dann war jetzt nix.", now=3.5) is None
+
+    # Dre'Ouan (OCR typo for Dre'Quan) should be pinned male
+    detector = SpeakerDetectorHook(strip_prefix=True, registry_path=None)
+    assert detector.on_text_detected("Dre'Ouan: Yo! Yo! Yo!").voice_override == "de-DE-KillianNeural"

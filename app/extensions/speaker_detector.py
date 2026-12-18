@@ -14,10 +14,12 @@ logger = logging.getLogger(__name__)
 
 SPEAKER_VOICES_PATH = BASE_DIR / "speaker_voices.json"
 
-# Fixed primary voices for GTA protagonists (mapped to thorsten-medium & kerstin-medium in Piper)
+# Fixed primary voices for GTA characters (mapped to local Piper models)
 PINNED_SPEAKER_VOICES: dict[str, str] = {
     "jason": "de-DE-ConradNeural",
     "lucia": "de-DE-KatjaNeural",
+    "dre'quan": "de-DE-KillianNeural",
+    "dre'ouan": "de-DE-KillianNeural",
 }
 
 # Verified voice slots (each maps to a distinct local Piper voice AND Edge neural voice)

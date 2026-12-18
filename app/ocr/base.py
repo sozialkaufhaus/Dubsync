@@ -96,6 +96,10 @@ class BaseOCR(ABC):
 def create_ocr_engine(config: OCRConfig) -> BaseOCR:
     """Instantiate the configured OCR engine."""
     engine = config.engine.lower().strip()
+    if engine == "winocr":
+        from app.ocr.rapidocr_engine import WindowsOCREngine
+
+        return WindowsOCREngine(config)
     if engine == "rapidocr":
         from app.ocr.rapidocr_engine import RapidOCREngine
 

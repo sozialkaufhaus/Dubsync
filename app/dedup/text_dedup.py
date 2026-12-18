@@ -12,16 +12,23 @@ try:
 
     def _similarity(a: str, b: str) -> float:
         return float(fuzz.ratio(a, b))
+
+    def _partial_similarity(a: str, b: str) -> float:
+        return float(fuzz.partial_ratio(a, b))
 except ImportError:
     from difflib import SequenceMatcher
 
     def _similarity(a: str, b: str) -> float:
         return SequenceMatcher(None, a, b).ratio() * 100.0
 
+    def _partial_similarity(a: str, b: str) -> float:
+        return 100.0 if (a in b or b in a) else _similarity(a, b)
+
 from app.config import DedupConfig
 
 _NON_ALNUM_RE = re.compile(r"[^\w\säöüÄÖÜß]", re.UNICODE)
 _SPACE_RE = re.compile(r"\s+")
+_LOWERCASE_WORD_RE = re.compile(r"[a-zäöüß]{2,}")
 
 
 def normalize_text(text: str) -> str:
@@ -60,6 +67,11 @@ class SubtitleDeduplicator:
             return None
 
         cleaned = _SPACE_RE.sub(" ", raw_text).strip()
+        # Reject ALL-CAPS HUD labels and license plates (e.g. 'REICHWEITE', 'GL9520C')
+        if ":" not in cleaned and not _LOWERCASE_WORD_RE.search(cleaned):
+            self._reset_candidate()
+            return None
+
         norm = normalize_text(cleaned)
         if len(norm) < self.config.min_chars:
             self._reset_candidate()
@@ -87,6 +99,10 @@ class SubtitleDeduplicator:
             score = _similarity(norm, entry.normalized)
             if score >= self.config.similarity_threshold:
                 return None
+            # Also skip partial/scrolled-tail repeats of a just-spoken longer subtitle
+            if len(norm) >= 6 and len(norm) <= len(entry.normalized):
+                if _partial_similarity(norm, entry.normalized) >= 88.0:
+                    return None
 
         self._history.append(_SpokenEntry(normalized=norm, timestamp=current_time))
         self._reset_candidate()

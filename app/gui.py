@@ -34,6 +34,11 @@ class DubsyncGUI:
         self._ssl_var = tk.BooleanVar(value=True)
         self._profile_names = {p.display_name: p.key for p in PROFILES.values()}
         self._profile_var = tk.StringVar(value=PROFILES["gta-remote-play"].display_name)
+        self._ocr_names = {
+            "Windows Deutsch-OCR (winocr – sehr schnell)": "winocr",
+            "RapidOCR (ONNX – universell)": "rapidocr",
+        }
+        self._ocr_var = tk.StringVar(value="Windows Deutsch-OCR (winocr – sehr schnell)")
 
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -79,6 +84,24 @@ class DubsyncGUI:
             width=36,
         )
         self.profile_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        ocr_row = tk.Frame(opts, bg=card)
+        ocr_row.pack(fill=tk.X, pady=(0, 8))
+        tk.Label(
+            ocr_row,
+            text="OCR:",
+            bg=card,
+            fg=fg,
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side=tk.LEFT, padx=(0, 14))
+        self.ocr_combo = ttk.Combobox(
+            ocr_row,
+            textvariable=self._ocr_var,
+            values=list(self._ocr_names.keys()),
+            state="readonly",
+            width=36,
+        )
+        self.ocr_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         tk.Checkbutton(
             opts,
@@ -258,6 +281,7 @@ class DubsyncGUI:
             return
 
         profile_key = self._profile_names.get(self._profile_var.get(), "gta-remote-play")
+        ocr_key = self._ocr_names.get(self._ocr_var.get(), "winocr")
         cmd = [
             sys.executable,
             "-u",
@@ -266,6 +290,8 @@ class DubsyncGUI:
             mode,
             "--profile",
             profile_key,
+            "--ocr",
+            ocr_key,
         ]
         if select_roi:
             cmd.append("--select-roi")

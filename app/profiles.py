@@ -56,7 +56,7 @@ PROFILES: dict[str, DubsyncProfile] = {
         # Verified against live play.xbox.com stream: box sits at y=82.5%..89.8%, x=22%..78%
         relative_roi=RelativeROI(x_start=0.22, y_start=0.80, x_end=0.78, y_end=0.91),
         fps=5.0,
-        upscale_factor=1.5,
+        upscale_factor=1.0,
         min_confidence=0.60,
         similarity_threshold=76.0,
         edge_rate="+18%",
@@ -105,6 +105,8 @@ def apply_profile(config: AppConfig, profile_key: str) -> DubsyncProfile:
     config.tts.edge_rate = profile.edge_rate
     config.speaker_detection = profile.speaker_detection
     config.strip_speaker_name = profile.strip_speaker_name
+    if profile.key == "gta-remote-play":
+        config.tts.max_queue_size = 1
 
     if profile.relative_roi is not None:
         config.roi = profile.relative_roi.to_screen_roi(config.roi.monitor)
