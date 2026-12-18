@@ -73,7 +73,7 @@ class TTSConfig:
     """Text-to-Speech and audio queue settings."""
 
     engine: str = "auto"  # "auto" | "piper" | "edge"
-    piper_model_path: str = str(MODELS_DIR / "de_DE-thorsten-medium.onnx")
+    piper_model_path: str = str(MODELS_DIR / "de_DE-thorsten-high.onnx")
     piper_female_model_path: str = str(MODELS_DIR / "de_DE-kerstin-medium.onnx")
     piper_speaker_id: int | None = None
     piper_length_scale: float = 0.92  # Clear articulation while still brisk (< 1.0)

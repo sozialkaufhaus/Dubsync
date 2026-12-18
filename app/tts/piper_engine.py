@@ -49,12 +49,10 @@ class PiperTTSEngine(BaseTTS):
         if female_path.exists():
             self._voices["lucia"] = PiperVoice.load(str(female_path))
 
-        # Load additional local German voices for mission characters
+        # Load additional 22.05 kHz medium German voices for mission characters (no low models)
         extra_models = {
             "emotional": MODELS_DIR / "de_DE-thorsten_emotional-medium.onnx",
             "mls": MODELS_DIR / "de_DE-mls-medium.onnx",
-            "karlsson": MODELS_DIR / "de_DE-karlsson-low.onnx",
-            "ramona": MODELS_DIR / "de_DE-ramona-low.onnx",
         }
         for key, path in extra_models.items():
             if path.exists():
@@ -86,9 +84,9 @@ class PiperTTSEngine(BaseTTS):
         if any(k in low for k in ("katja", "kerstin", "lucia", "female")):
             return self._voices.get("lucia", self._voices["jason"]), self.config.piper_speaker_id
 
-        # Additional female voices
-        if any(k in low for k in ("amala", "ramona")) and "ramona" in self._voices:
-            return self._voices["ramona"], None
+        # Additional female voices (22.05 kHz medium)
+        if "amala" in low and "mls" in self._voices:
+            return self._voices["mls"], 5
         if "tanja" in low and "mls" in self._voices:
             return self._voices["mls"], 2
         if "ingrid" in low and "mls" in self._voices:
@@ -96,17 +94,17 @@ class PiperTTSEngine(BaseTTS):
         if "leni" in low and "mls" in self._voices:
             return self._voices["mls"], 4
 
-        # Additional male voices
+        # Additional male voices (22.05 kHz medium)
         if "killian" in low and "emotional" in self._voices:
             return self._voices["emotional"], 4  # 'neutral' speaker in thorsten_emotional
-        if "christoph" in low and "karlsson" in self._voices:
-            return self._voices["karlsson"], None
+        if "christoph" in low and "mls" in self._voices:
+            return self._voices["mls"], 6
         if "jonas" in low and "mls" in self._voices:
             return self._voices["mls"], 0
         if "jan" in low and "mls" in self._voices:
             return self._voices["mls"], 1
 
-        # Fixed Jason / male default -> thorsten-medium
+        # Fixed Jason / male default -> thorsten-high
         return self._voices["jason"], self.config.piper_speaker_id
 
     def synthesize(self, text: str, voice_override: str | None = None) -> SynthesizedAudio:

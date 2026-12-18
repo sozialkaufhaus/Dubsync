@@ -14,7 +14,7 @@ Modulares Python-Tool zum Echtzeit-Auslesen und Vorlesen deutscher Spiel-Unterti
 - **Intelligente Deduplizierung (`rapidfuzz` / `difflib`)**:
   - Verhindert doppeltes Vorlesen bei statischen oder leicht flackernden Untertiteln.
 - **6 lokale deutsche Stimmen (`piper-tts`) + `edge-tts` Fallback**:
-  - Feste `medium`-Stimmen (22,05 kHz) für **Jason** (`de_DE-thorsten-medium`) und **Lucia** (`de_DE-kerstin-medium`), plus weitere lokale Stimmen (`thorsten_emotional-medium`, `mls-medium`, `karlsson-low`, `ramona-low`) für konstante Missions-Charaktere (`speaker_voices.json`).
+  - Feste `high`/`medium`-Stimmen (22,05 kHz) für **Jason** (`de_DE-thorsten-high`) und **Lucia** (`de_DE-kerstin-medium`), plus weitere `medium`-Stimmen (`thorsten_emotional-medium`, `mls-medium`) für konstante Missions-Charaktere (`speaker_voices.json`).
   - Warm im RAM gehalten (~60–85 ms Synthesezeit) mit sauberer Queue ohne Überlappung.
 - **Stimm-Erkennung aus dem Spielton (`pyaudiowpatch`)**:
   - Erkennt über Windows WASAPI Loopback per `numpy`-FFT-Autokorrelation die Grundfrequenz (F0) der englischen Originalstimme (männlich ~75–160 Hz, weiblich ~165–285 Hz), wenn kein Name vor dem Untertitel steht (z. B. `Bae-Lux:` oder Autofahrten).
@@ -33,7 +33,7 @@ run.bat
 Beim ersten Start legt `run.bat` automatisch eine virtuelle Umgebung (`.venv`) an, installiert `requirements.txt` und startet die grafische Oberfläche (`main.py --gui`).
 
 ### Lokale Piper-Stimmen
-Lege für den Offline-Betrieb die deutschen `.onnx`- und `.onnx.json`-Modelle (z. B. `de_DE-thorsten-medium`, `de_DE-kerstin-medium`, `de_DE-thorsten_emotional-medium`, `de_DE-mls-medium`, `de_DE-karlsson-low`, `de_DE-ramona-low` aus [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) in den Ordner `models/`. Ohne lokale Modelle nutzt `--tts auto` automatisch `edge-tts`.
+Lege für den Offline-Betrieb die deutschen `.onnx`- und `.onnx.json`-Modelle (z. B. `de_DE-thorsten-high`, `de_DE-kerstin-medium`, `de_DE-thorsten_emotional-medium`, `de_DE-mls-medium` aus [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) in den Ordner `models/`. Ohne lokale Modelle nutzt `--tts auto` automatisch `edge-tts`.
 
 ### CLI-Beispiele
 ```bat
