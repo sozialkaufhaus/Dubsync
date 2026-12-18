@@ -35,10 +35,10 @@ class DubsyncGUI:
         self._profile_names = {p.display_name: p.key for p in PROFILES.values()}
         self._profile_var = tk.StringVar(value=PROFILES["gta-remote-play"].display_name)
         self._ocr_names = {
-            "Windows Deutsch-OCR (winocr – sehr schnell)": "winocr",
-            "RapidOCR (ONNX – universell)": "rapidocr",
+            "RapidOCR (ONNX – zuverlässig)": "rapidocr",
+            "Windows Deutsch-OCR (winocr – experimentell)": "winocr",
         }
-        self._ocr_var = tk.StringVar(value="Windows Deutsch-OCR (winocr – sehr schnell)")
+        self._ocr_var = tk.StringVar(value="RapidOCR (ONNX – zuverlässig)")
 
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -281,7 +281,7 @@ class DubsyncGUI:
             return
 
         profile_key = self._profile_names.get(self._profile_var.get(), "gta-remote-play")
-        ocr_key = self._ocr_names.get(self._ocr_var.get(), "winocr")
+        ocr_key = self._ocr_names.get(self._ocr_var.get(), "rapidocr")
         cmd = [
             sys.executable,
             "-u",

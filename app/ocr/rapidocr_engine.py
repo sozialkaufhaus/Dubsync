@@ -92,12 +92,13 @@ class WindowsOCREngine(BaseOCR):
         import cv2
         from PIL import Image
 
-        # Invert bright text onto white background; Windows OCR excels at black-on-white
+        # Threshold bright text and invert onto pure white background for Windows OCR
         if len(image.shape) == 3 and image.shape[2] >= 3:
             bright = np.max(image[:, :, :3], axis=2)
         else:
             bright = image
-        inv = 255 - bright
+        _, binary = cv2.threshold(bright, 170, 255, cv2.THRESH_BINARY)
+        inv = 255 - binary
         pil_img = Image.fromarray(inv)
 
         res = self._winocr.recognize_pil_sync(pil_img, self._lang)

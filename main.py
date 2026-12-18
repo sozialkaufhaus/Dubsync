@@ -42,9 +42,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--ocr",
-        choices=["winocr", "rapidocr", "easyocr", "tesseract"],
-        default="winocr",
-        help="OCR-Engine (Standard: winocr = schnelles Windows-Deutsch-OCR; Alternativ: rapidocr).",
+        choices=["rapidocr", "winocr", "easyocr", "tesseract"],
+        default="rapidocr",
+        help="OCR-Engine (Standard: rapidocr = zuverlässig; Alternativ: winocr).",
     )
     parser.add_argument(
         "--tts",
