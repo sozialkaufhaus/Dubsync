@@ -39,6 +39,12 @@ class DubsyncGUI:
             "Windows Deutsch-OCR (winocr – experimentell)": "winocr",
         }
         self._ocr_var = tk.StringVar(value="RapidOCR (ONNX – zuverlässig)")
+        self._tts_names = {
+            "Hybrid (Lokal Jason/Lucia + Edge-HD Nebenrollen)": "auto",
+            "Edge-TTS (Alle Stimmen Studio-HD, Online)": "edge",
+            "Nur Lokal (Piper Offline)": "piper",
+        }
+        self._tts_var = tk.StringVar(value="Hybrid (Lokal Jason/Lucia + Edge-HD Nebenrollen)")
 
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -102,6 +108,24 @@ class DubsyncGUI:
             width=36,
         )
         self.ocr_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        tts_row = tk.Frame(opts, bg=card)
+        tts_row.pack(fill=tk.X, pady=(0, 8))
+        tk.Label(
+            tts_row,
+            text="Stimmen:",
+            bg=card,
+            fg=fg,
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side=tk.LEFT, padx=(0, 6))
+        self.tts_combo = ttk.Combobox(
+            tts_row,
+            textvariable=self._tts_var,
+            values=list(self._tts_names.keys()),
+            state="readonly",
+            width=36,
+        )
+        self.tts_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         tk.Checkbutton(
             opts,
@@ -282,6 +306,7 @@ class DubsyncGUI:
 
         profile_key = self._profile_names.get(self._profile_var.get(), "gta-remote-play")
         ocr_key = self._ocr_names.get(self._ocr_var.get(), "rapidocr")
+        tts_key = self._tts_names.get(self._tts_var.get(), "auto")
         cmd = [
             sys.executable,
             "-u",
@@ -292,6 +317,8 @@ class DubsyncGUI:
             profile_key,
             "--ocr",
             ocr_key,
+            "--tts",
+            tts_key,
         ]
         if select_roi:
             cmd.append("--select-roi")

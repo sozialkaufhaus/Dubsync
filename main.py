@@ -48,9 +48,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--tts",
-        choices=["auto", "piper", "edge"],
+        choices=["auto", "hybrid", "piper", "edge"],
         default="auto",
-        help="TTS-Engine: 'auto' (Piper falls Modell vorhanden, sonst Edge), 'piper' oder 'edge'.",
+        help="TTS-Engine: 'auto'/'hybrid' (Piper fuer Jason/Lucia + Edge-HD fuer Nebenrollen), 'piper' oder 'edge'.",
     )
     parser.add_argument(
         "--piper-model",
